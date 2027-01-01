@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>स्कूल सॉफ़्टवेयर</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14532d">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f3f6f4;color:#17211b}
+header{background:#14532d;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center}header img{width:52px;height:52px;border-radius:8px;background:#fff;object-fit:contain}
+h1{font-size:20px;margin:0}nav{display:flex;overflow-x:auto;background:#fff;border-bottom:3px solid #eab308}
+nav button{background:none;color:#14532d;border-radius:0;white-space:nowrap}nav button.on{background:#eab308;color:#000}
+main{max-width:900px;margin:auto;padding:16px}input,select,button{font:inherit;padding:10px;border-radius:6px;border:1px solid #b8c4bc;max-width:100%}
+button{background:#14532d;color:#fff;border:0;cursor:pointer}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #dde5df;text-align:left}#pr{display:none}
+@media print{header,nav,main{display:none}#pr{display:block;padding:20px}#pr img{height:80px}}
+</style></head><body>
+<header id="hd"></header><nav id="nv"></nav><main id="m"></main><div id="pr"></div>
+<script>
+const KEY='school_v2',$=i=>document.getElementById(i),V=i=>$(i).value.trim();
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DEMO='icon-192.png',today=()=>new Date().toLocaleDateString('en-CA'),PUB={"key_ops":["verify"],"ext":true,"kty":"EC","x":"mOU5V8N6uhg_xWyyAypke5oFUl4E-B6vuPcroT7EAls","y":"z0L61rNEL8uj-wnxvyw1s-Ay1dolkYcleWl5iJkzQlw","crv":"P-256"};
+let S=null,D=null,K=null,tab='st',day=today(),exam='वार्षिक',ev,edit=-1,licOk=false,queue=Promise.resolve();
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const b64=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),T=new TextEncoder(),rand=n=>crypto.getRandomValues(new Uint8Array(n));
+async function derive(p,salt){const m=await crypto.subtle.importKey('raw',T.encode(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(k,b){const i=rand(12);return{i:b64(i),d:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv:i},k,b))}}
+const dec=(k,o)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.i)},k,un(o.d));
+async function wrap(secret,raw){const s=rand(16);return{s:b64(s),...await enc(await derive(secret,s),raw)}}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('डेटा सेव नहीं हुआ। जगह या ब्राउज़र सेटिंग जाँचें।')}}
+function save(){queue=queue.then(async()=>{S.data=await enc(K,T.encode(JSON.stringify(D)));store()})}
+async function open_(raw){K=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);D=JSON.parse(new TextDecoder().decode(await dec(K,S.data)));await checkLic();render()}
+async function checkLic(){licOk=false;try{const [a,b]=S.lic.split('.'),k=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,un(b),un(a))){const l=JSON.parse(new TextDecoder().decode(un(a)));licOk=l.n===S.pub.name&&l.x>=today()}}catch(e){}}
+const trialLeft=()=>30-Math.floor((Date.now()-S.first)/864e5);
+const table=(h,r)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}`).join('')}</tr>${r.join('')||'<tr><td colspan="9">अभी कोई रिकॉर्ड नहीं</td></tr>'}</table></div>`;
+const inp=(id,p,t='text',v='')=>`<input id="${id}" type="${t}" placeholder="${p}" aria-label="${p}" value="${E(v)}">`;
+const paid=id=>D.pay.filter(p=>p.sid===id).reduce((a,p)=>a+p.amt,0);
+const TABS={st:'विद्यार्थी',at:'हाज़िरी',fee:'फ़ीस',mk:'रिज़ल्ट',ex:'खर्च व वेतन',set:'सेटिंग'};
+function render(){
+ const s=S?.pub,inside=!!D;
+ $('hd').innerHTML=`<img src="${E(s?.logo||DEMO)}" alt="लोगो"><div><h1>${E(s?.name||'आदर्श विद्या मंदिर (डेमो)')}</h1><small>${E(s?[s.type,s.addr,s.phone].filter(Boolean).join(', '):'स्कूल और कोचिंग सॉफ़्टवेयर')}</small></div>`;
+ $('nv').innerHTML=inside?Object.entries(TABS).map(([k,v])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${v}</button>`).join(''):'';
+ if(!s)return $('m').innerHTML=`<h2>अपना स्कूल बनाइए</h2><div class="row">${inp('sn','स्कूल / कोचिंग का नाम')}<select id="ty"><option>स्कूल<option>कोचिंग<option>कॉलेज</select>${inp('ad','पता')}${inp('ph','फ़ोन')}${inp('ui','नया आईडी')}${inp('pw','नया पासवर्ड','password')}<button onclick="setup()">खाता बनाएँ</button></div><p>बैकअप से वापस लाएँ: <input type="file" accept=".json" onchange="restore(this.files[0])"></p>`;
+ if(!inside)return $('m').innerHTML=`<p>पुराना बैकअप: <input type="file" accept=".json" onchange="restore(this.files[0])"></p><h2>लॉगिन</h2><div class="row">${inp('ui','आईडी')}${inp('pw','पासवर्ड','password')}<button onclick="login()">लॉगिन करें</button><button onclick="forgot()">पासवर्ड भूल गए</button></div>`;
+ let h='';const x0=D.st[edit]||{},locked=!licOk&&trialLeft()<0&&tab!=='set';
+ if(locked)return $('m').innerHTML='<h2>30 दिन की मुफ़्त अवधि या लाइसेंस समाप्त</h2><p>सेटिंग में जाकर लाइसेंस की डालें। आपका डेटा सुरक्षित है।</p>';
+ if(tab==='st')h=`<div class="row">${inp('n','नाम','text',x0.n)}${inp('c','कक्षा','text',x0.c)}${inp('f','पिता का नाम','text',x0.f)}${inp('p','फ़ोन','tel',x0.ph)}${inp('fe','सालाना फ़ीस ₹','number',x0.fee)}<button onclick="addSt()">${edit<0?'विद्यार्थी जोड़ें':'सुधार सेव करें'}</button></div>`+table(['नाम','कक्षा','पिता','फ़ोन',''],D.st.map((x,i)=>`<tr><td>${E(x.n)}<td>${E(x.c)}<td>${E(x.f)}<td>${E(x.ph)}<td><button onclick="edit=${i};render()">सुधारें</button> <button onclick="delSt(${i})">हटाएँ</button>`));
+ if(tab==='at'){const a=D.att[day]||{},m=day.slice(0,7);h=`<div class="row"><input type="date" value="${E(day)}" onchange="day=this.value;render()"></div>`+table(['नाम','कक्षा','आज','महीने में उपस्थित'],D.st.map((x,i)=>{const d=Object.keys(D.att).filter(k=>k.startsWith(m)&&D.att[k][x.id]);return`<tr><td>${E(x.n)}<td>${E(x.c)}<td><select onchange="mark(${i},this.value)">${[['','चुनें'],['P','उपस्थित'],['A','अनुपस्थित']].map(([v,t])=>`<option value="${v}" ${a[x.id]===v?'selected':''}>${t}`).join('')}</select><td>${d.filter(k=>D.att[k][x.id]==='P').length} / ${d.length}`}))}
+ if(tab==='fee')h=table(['नाम','कुल','जमा','बाकी',''],D.st.map((x,i)=>`<tr><td>${E(x.n)}<td>₹${+x.fee}<td>₹${paid(x.id)}<td>₹${x.fee-paid(x.id)}<td><button onclick="pay(${i})">फ़ीस जमा करें</button>`))+'<h3>रसीदें</h3>'+table(['नंबर','नाम','राशि',''],D.pay.map((p,i)=>`<tr><td>${+p.no}<td>${E(D.st.find(x=>x.id===p.sid)?.n||p.name)}<td>₹${+p.amt}<td><button onclick="receipt(${i})">छापें</button> <button onclick="receipt(${i},1)">फ़ोटो</button> <button onclick="cancel(${i})">रद्द करें</button>`).reverse());
+ if(tab==='mk')h=`<div class="row">परीक्षा: <input value="${E(exam)}" onchange="exam=this.value.trim();render()"></div>`+table(['नाम','कक्षा','',''],D.st.map((x,i)=>`<tr><td>${E(x.n)}<td>${E(x.c)}<td><button onclick="marks(${i})">अंक भरें</button><td><button onclick="card(${i})">छापें</button> <button onclick="card(${i},1)">फ़ोटो</button>`));
+ if(tab==='ex')h=`<div class="row">${inp('d','विवरण (जैसे: शिक्षक वेतन)')}${inp('am','राशि ₹','number')}<button onclick="addEx()">खर्च जोड़ें</button></div><p>कुल फ़ीस जमा: ₹${D.pay.reduce((a,p)=>a+p.amt,0)}<br>कुल खर्च: ₹${D.ex.reduce((a,p)=>a+p.amt,0)}</p>`+table(['तारीख','विवरण','राशि'],D.ex.map(x=>`<tr><td>${E(x.d)}<td>${E(x.t)}<td>₹${+x.amt}`).reverse());
+ if(tab==='set')h=`<h3>अपनी ब्रांडिंग</h3><div class="row">${inp('sn','नाम','text',s.name)}${inp('ad','पता','text',s.addr)}${inp('ph','फ़ोन','tel',s.phone)}<button onclick="brand()">बदलाव सेव करें</button></div><p>लोगो चुनें: <input type="file" accept="image/*" onchange="logo(this.files[0])"></p><h3>लाइसेंस</h3><p>${licOk?'लाइसेंस चालू है':'मुफ़्त अवधि के बचे दिन: '+Math.max(0,trialLeft())}</p><div class="row">${inp('lk','लाइसेंस की')}<button onclick="activate()">चालू करें</button></div><h3>बैकअप</h3><div class="row"><button onclick="backup()">बैकअप डाउनलोड करें</button></div><p>बैकअप वापस लाएँ: <input type="file" accept=".json" onchange="restore(this.files[0])"></p><h3>इंस्टॉल</h3><button onclick="install()">ऐप इंस्टॉल करें</button>`;
+ const warn=Date.now()-(S.bk||S.first)>7*864e5?'<p style="background:#fde68a;padding:10px">7 दिन से बैकअप नहीं लिया। सेटिंग से बैकअप लें।</p>':'';
+ $('m').innerHTML=warn+(tab==='set'?'':`<div class="row"><input placeholder="खोजें: नाम या कक्षा" oninput="find(this.value)"><button onclick="printList()">सूची छापें</button><button onclick="D=K=null;render()">लॉक करें</button></div>`)+h;
+}
+function find(q){document.querySelectorAll('#m tr').forEach((r,i)=>{if(i)r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase())})}
+async function setup(){if(!V('sn')||!V('ui')||V('pw').length<6)return alert('नाम, आईडी और कम से कम 6 अक्षर का पासवर्ड भरें');
+ const raw=rand(32),rc=[...rand(6)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ S={pub:{name:V('sn'),type:V('ty'),addr:V('ad'),phone:V('ph'),uid:V('ui'),logo:''},first:Date.now(),wp:await wrap(V('pw'),raw),wr:await wrap(rc,raw)};
+ D={st:[],att:{},pay:[],mk:{},ex:[]};alert('रिकवरी कोड लिखकर रखें: '+rc);K=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);save();await queue;render()}
+const unwrap=async(secret,w)=>dec(await derive(secret,un(w.s)),w);
+async function login(){try{if(V('ui')!==S.pub.uid)throw 0;await open_(await unwrap(V('pw'),S.wp))}catch(e){alert('आईडी या पासवर्ड गलत है')}}
+async function forgot(){const c=prompt('रिकवरी कोड');if(!c)return;try{const raw=await unwrap(c.trim(),S.wr),p=prompt('नया पासवर्ड (कम से कम 6 अक्षर)');if(!p||p.length<6)return;S.wp=await wrap(p.trim(),raw);store();alert('पासवर्ड बदल गया। आईडी: '+S.pub.uid)}catch(e){alert('कोड गलत है')}}
+async function activate(){S.lic=V('lk');await checkLic();store();alert(licOk?'लाइसेंस चालू हो गया':'की गलत है, पुरानी है, या नाम मेल नहीं खाता');render()}
+function addSt(){if(!V('n'))return alert('नाम भरें');const v={n:V('n'),c:V('c'),f:V('f'),ph:V('p'),fee:+V('fe')||0};if(edit<0)D.st.push({id:Date.now(),...v});else Object.assign(D.st[edit],v);edit=-1;save();render()}
+function delSt(i){if(confirm('यह विद्यार्थी हटाएँ?')){D.st.splice(i,1);edit=-1;save();render()}}
+function mark(i,v){(D.att[day]=D.att[day]||{})[D.st[i].id]=v;if(!v)delete D.att[day][D.st[i].id];save();render()}
+function pay(i){const x=D.st[i],a=+prompt('जमा राशि ₹');if(!(a>0))return;D.pay.push({no:Math.max(0,...D.pay.map(p=>p.no))+1,sid:x.id,name:x.n,amt:a,d:today()});save();render()}
+function cancel(i){if(confirm('यह रसीद रद्द करें?')){D.pay.splice(i,1);save();render()}}
+const head=()=>`<img src="${E(S.pub.logo||DEMO)}"><h2>${E(S.pub.name)}</h2><p>${E(S.pub.addr)} ${E(S.pub.phone)}</p>`;
+function doPrint(h){$('pr').innerHTML=head()+h;setTimeout(()=>window.print(),300)}
+function printList(){const t=$('m').querySelector('table');if(t)doPrint(`<h3>${TABS[tab]}</h3>`+t.outerHTML)}
+async function output(title,lines,img){if(!img)return doPrint(`<h3>${E(title)}</h3>${lines.map(l=>`<p>${E(l)}</p>`).join('')}<p style="margin-top:60px">हस्ताक्षर: ______</p>`);
+ const c=document.createElement('canvas'),g=c.getContext('2d');c.width=800;c.height=420+lines.length*44;g.fillStyle='#fff';g.fillRect(0,0,800,c.height);
+ const l=new Image();l.src=S.pub.logo||DEMO;await l.decode().catch(()=>0);if(l.width)g.drawImage(l,340,20,120,120*l.height/l.width);
+ g.fillStyle='#000';g.textAlign='center';g.font='bold 34px sans-serif';g.fillText(S.pub.name,400,190,760);g.font='24px sans-serif';g.fillText(S.pub.addr+' '+S.pub.phone,400,228,760);g.fillText(title,400,280);
+ g.textAlign='left';lines.forEach((t,i)=>g.fillText(t,60,335+i*44,680));g.fillText('हस्ताक्षर: ______',500,c.height-40);
+ c.toBlob(async b=>{const f=new File([b],'school-'+Date.now()+'.png',{type:'image/png'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){}}down(b,f.name)})}
+function down(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
+function receipt(i,img){const p=D.pay[i];output('फ़ीस रसीद',['रसीद नंबर: '+p.no,'तारीख: '+p.d,'नाम: '+p.name,'जमा राशि: ₹'+p.amt],img)}
+function marks(i){const x=D.st[i],e=D.mk[exam]=D.mk[exam]||{},old=Object.entries(e[x.id]||{}).map(a=>a.join('=')).join(', ');
+ const t=prompt('विषय=अंक (100 में से), कॉमा से अलग करें',old||'हिंदी=, अंग्रेज़ी=, गणित=, विज्ञान=');if(t===null)return;
+ const o={};t.split(',').forEach(p=>{const [k,v]=p.split('=').map(z=>z&&z.trim());if(k&&v&&+v>=0&&+v<=100)o[k]=+v});e[x.id]=o;save();alert(Object.keys(o).length+' विषय के अंक सेव हुए')}
+function card(i,img){const x=D.st[i],o=D.mk[exam]?.[x.id]||{},v=Object.values(o);if(!v.length)return alert('पहले अंक भरें');const sum=v.reduce((a,b)=>a+ +b,0);
+ output('रिपोर्ट कार्ड: '+exam,['नाम: '+x.n,'कक्षा: '+x.c,'पिता: '+x.f,...Object.entries(o).map(([k,m])=>k+': '+m+' / 100'),'कुल: '+sum+' / '+v.length*100,'प्रतिशत: '+(sum/v.length).toFixed(1)+'%'],img)}
+function addEx(){if(!V('d')||!(+V('am')>0))return alert('विवरण और राशि भरें');D.ex.push({d:today(),t:V('d'),amt:+V('am')});save();render()}
+async function brand(){if(!V('sn'))return alert('नाम भरें');if(licOk&&V('sn')!==S.pub.name&&!confirm('नाम बदलने पर नई लाइसेंस की लगेगी। आगे बढ़ें?'))return;Object.assign(S.pub,{name:V('sn'),addr:V('ad'),phone:V('ph')});store();await checkLic();render()}
+function logo(f){if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,256/Math.max(im.width,im.height));c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.pub.logo=c.toDataURL();store();render()};im.src=URL.createObjectURL(f)}
+async function backup(){await queue;S.bk=Date.now();store();down(new Blob([JSON.stringify(S)],{type:'application/json'}),'school-backup-'+today()+'.json');render()}
+async function restore(f){try{const d=JSON.parse(await f.text());if(!d.pub||!d.data||!d.wp||!d.wr)throw 0;if(S&&!confirm('मौजूदा डेटा बदल जाएगा। आगे बढ़ें?'))return;S=d;D=K=null;store();render();alert('बैकअप आ गया। उसके आईडी-पासवर्ड से लॉगिन करें।')}catch(e){alert('यह सही बैकअप फ़ाइल नहीं है')}}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
+function install(){ev?ev.prompt():alert('ब्राउज़र के मेन्यू से "Install app" या "Add to Home Screen" चुनें')}
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+render();
+</script></body></html>
